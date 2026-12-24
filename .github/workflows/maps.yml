@@ -44,8 +44,9 @@ jobs:
       - run: cd maps/streets && JOBS=4 python3 make.py ${{ matrix.p.id }} /tmp/out && cd .. && python3 licence.py /tmp/out ${{ matrix.p.id }}; ls -la /tmp/out | grep -v green-
       - uses: actions/upload-artifact@v4
         with: { name: "province-${{ matrix.p.id }}", retention-days: 5, compression-level: 0, if-no-files-found: error, path: "/tmp/out/${{ matrix.p.id }}-*" }
-  release:      # only when every province that was asked for is there
+  release:      # each province that is whole; one that failed is asked for again
     needs: province
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     timeout-minutes: 120
