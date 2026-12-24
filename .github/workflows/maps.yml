@@ -1,0 +1,62 @@
+name: maps
+# Makes the closer maps of Pakistan and South Africa from free sources and puts them into the release "maps", one province at a time.
+# Nothing here knows who uses them. What each file is made of, and what may be done with it, lies beside it in <province>-licence.txt.
+on: { workflow_dispatch: { inputs: { only: { description: "provinces, with a space between them; empty: all", default: "" } } } }
+permissions: { contents: read }
+concurrency: { group: maps, cancel-in-progress: false }
+env: { PIP_DISABLE_PIP_VERSION_CHECK: "1", LAND_CACHE: /tmp/ov, LAND_GREEN: /tmp/out }
+jobs:
+  which:
+    runs-on: ubuntu-latest
+    outputs: { provinces: "${{ steps.p.outputs.provinces }}", countries: "${{ steps.p.outputs.countries }}" }
+    steps:
+      - id: p
+        env: { ONLY: "${{ inputs.only }}" }
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'P'
+          import json, os
+          pk = 'punjab sindh balochistan khyber-pakhtunkhwa islamabad gilgit-baltistan azad-kashmir'.split(); za = 'gauteng limpopo mpumalanga kwazulu-natal free-state north-west northern-cape western-cape eastern-cape'.split()
+          only = os.environ['ONLY'].split(); l = [{'id': p, 'who': w} for w, a in (('za', za), ('pk', pk)) for p in a if not only or p in only]
+          print('provinces=' + json.dumps(l)); print('countries=' + json.dumps(sorted({x['who'] for x in l})))
+          P
+  country:      # the whole country small: clouds, joins, haze and old shade measured once, for every piece the same
+    needs: which
+    strategy: { fail-fast: false, matrix: { who: "${{ fromJSON(needs.which.outputs.countries) }}" } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q numpy opencv-python-headless rasterio pyarrow shapely
+      - run: mkdir -p /tmp/work && cd maps/sky && python3 land.py small ${{ matrix.who }} /tmp/work && python3 land.py join ${{ matrix.who }} /tmp/work
+      - uses: actions/upload-artifact@v4
+        with: { name: "country-${{ matrix.who }}", retention-days: 5, path: "/tmp/work/${{ matrix.who }}-join.npz\n/tmp/work/${{ matrix.who }}-*-fix.npz\n/tmp/work/${{ matrix.who }}.jpg\n/tmp/work/items-*.parquet" }
+  province:
+    needs: [which, country]
+    strategy: { fail-fast: false, max-parallel: 8, matrix: { p: "${{ fromJSON(needs.which.outputs.provinces) }}" } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+      - run: pip install -q numpy opencv-python-headless rasterio pyarrow shapely pillow; df -h / /mnt; free -g
+      - uses: actions/download-artifact@v4
+        with: { name: "country-${{ matrix.p.who }}", path: /tmp/work }
+      - run: mkdir -p /tmp/out && cd maps/sky && JOBS=3 python3 land.py full ${{ matrix.p.id }} /tmp/work /tmp/out
+      - run: cd maps/streets && JOBS=4 python3 make.py ${{ matrix.p.id }} /tmp/out && cd .. && python3 licence.py /tmp/out ${{ matrix.p.id }}; ls -la /tmp/out | grep -v green-
+      - uses: actions/upload-artifact@v4
+        with: { name: "province-${{ matrix.p.id }}", retention-days: 5, compression-level: 0, if-no-files-found: error, path: "/tmp/out/${{ matrix.p.id }}-*" }
+  release:      # only when every province that was asked for is there
+    needs: province
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    timeout-minutes: 120
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo mkdir -p /mnt/all && sudo chown "$USER" /mnt/all; df -h / /mnt
+      - uses: actions/download-artifact@v4
+        with: { pattern: "province-*", path: /mnt/all, merge-multiple: true }
+      - name: What was there before stays, unless it was made again
+        run: |
+          set -e; cd /mnt/all; gh release view maps > /dev/null 2>&1 || gh release create maps --latest=false --title "Maps" --notes "Maps of Pakistan and South Africa for use without a signal. The sources and terms of every file are in its -licence.txt."
+          for f in $(gh release view maps --json assets --jq '.assets[].name'); do [ "$f" = maps.json ] || [ -e "$f" ] || gh release download maps -p "$f"; done
+          python3 -I "$GITHUB_WORKSPACE/maps/list.py" /mnt/all; for f in *; do [ "$f" = maps.json ] || gh release upload maps "$f" --clobber; done; gh release upload maps maps.json --clobber

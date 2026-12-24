@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safar-e-Jamaat</title>
+<meta name="description" content="A diary for a journey in the path of Allah. It keeps everything on your own phone and in your own Google Drive."><meta name="referrer" content="no-referrer"><link rel="icon" href="icon.jpg">
+<style>
+:root{--bg:#EEF2F3;--sf:#fff;--ink:#0E191D;--ink2:#51626A;--ln:#DFE6E8;--ac:#1B47B0;--onac:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0A1013;--sf:#141D21;--ink:#EDF3F4;--ink2:#A3B3B9;--ln:#253137;--ac:#9DBBFF;--onac:#0A1633}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,sans-serif}
+main{max-width:620px;margin:0 auto;padding:40px 20px 64px}h1{font-size:34px;line-height:1.15;margin:18px 0 8px;letter-spacing:-.02em}h2{font-size:21px;line-height:1.3;margin:36px 0 8px}
+p,li{margin:0 0 12px}ul,ol{padding-left:22px;margin:0}.q{color:var(--ink2)}a{color:var(--ac)}img.i{width:84px;height:84px;border-radius:22px;display:block}
+.c{background:var(--sf);border-radius:22px;padding:18px 20px;margin:22px 0}.b{display:block;text-align:center;background:var(--ac);color:var(--onac);text-decoration:none;font-weight:600;padding:16px;border-radius:28px;margin:22px 0 8px}
+.b:focus-visible,a:focus-visible{outline:3px solid var(--ac);outline-offset:3px}footer{border-top:1px solid var(--ln);margin-top:44px;padding-top:18px;color:var(--ink2)}
+</style></head><body><main>
+<img class="i" src="icon.jpg" alt="">
+<h1>Safar-e-Jamaat</h1>
+<p class="q">A diary for your safar. The masajid you slept in, the people you met, the bayans you heard, your photos and the road between them, day by day.</p>
+<div class="c" id="said" hidden><p class="q" style="margin:0 0 6px">A few words from the one who sent you this</p><p id="words" dir="auto" style="unicode-bidi:plaintext;text-align:start;margin:0;white-space:pre-line"></p></div>
+<a class="b" id="get" href="#how">Download for Android</a>
+<p class="q" id="which">For Android 12 and newer. Free, with no ads.</p>
+<p><a id="open" href="app.safarejamaat://hello">It is installed already: open it</a></p>
+
+<h2>What it does</h2>
+<ul>
+<li>It keeps photos, voice recordings, notes, people and places in the day they belong to.</li>
+<li>It works without signal.</li>
+<li>It is yours alone. There is no account with us, and we cannot see anything you put in it.</li>
+<li>If you want, it keeps a copy in your own Google Drive, so that a lost phone does not lose your safar.</li>
+</ul>
+
+<h2>What it does with your Google Drive</h2>
+<p>If you choose Google Drive, the app makes a folder there called "Safar-e-Jamaat" and puts a copy of your safar into it. On a new phone it brings everything back from that folder. It asks Google only for the files it made itself. It cannot see anything else in your Drive.</p>
+
+<h2 id="how">How to install it</h2>
+<ol>
+<li>Tap Download, then open the file.</li>
+<li>Your phone asks once whether it may install apps from here. Say yes.</li>
+<li>On a Samsung, Auto Blocker may stop it. Open Settings, Security and privacy, Auto Blocker, and switch it off. After installing you can switch it on again.</li>
+<li>If your phone shows a code, send it to the one who gave you this page. Your phone has to be added once.</li>
+<li>Open the app. It asks for your name and where you want your things kept.</li>
+</ol>
+<footer><p><a href="privacy.html">Privacy</a></p></footer>
+</main>
+<script>
+// The words stand behind the # of the address. A browser never sends that part anywhere; it is only shown here.
+try { var h = /^#w=([\w-]+)$/.exec(location.hash), w = h ? new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(h[1].replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0) })).slice(0, 300) : ''; if (w.trim()) { document.getElementById('words').textContent = w; document.getElementById('said').hidden = false } } catch (e) {}
+if (h) document.getElementById('open').href += h[0];
+// The newest version of this same place at GitHub. Without an answer, its own page of versions.
+(function () {
+  if (!/\.github\.io$/.test(location.hostname)) return
+  var o = location.hostname.split('.')[0], r = location.pathname.split('/')[1]; if (!r || r === 'index.html') r = location.hostname
+  var a = document.getElementById('get'); a.href = 'https://github.com/' + o + '/' + r + '/releases/latest'
+  fetch('https://api.github.com/repos/' + o + '/' + r + '/releases/latest').then(function (x) { return x.json() }).then(function (j) {
+    var f = (j.assets || []).filter(function (x) { return /^safar-\d+\.apk$/.test(x.name) })[0]; if (!f) return
+    a.href = f.browser_download_url; document.getElementById('which').textContent = 'For Android 12 and newer. ' + Math.round(f.size / 1e6) + ' MB. Free, with no ads.'
+  }).catch(function () {})
+})()
+</script>
+</body></html>
