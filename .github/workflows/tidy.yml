@@ -1,0 +1,19 @@
+name: tidy
+# Takes away old runs and old deployments that were not made by an app, so that this place stays without anybody's name.
+on: { push: { branches: [main] }, workflow_dispatch: {} }
+permissions: { actions: write, deployments: write }
+concurrency: { group: tidy, cancel-in-progress: false }
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env: { GH_TOKEN: "${{ github.token }}", R: "repos/${{ github.repository }}" }
+    steps:
+      - run: |
+          # The page that is up now is only touched when an app has put up a newer one.
+          for k in $(seq 30); do n=$(gh api "$R/deployments?per_page=1" --jq '.[0]|.creator.type'); [ "$n" = Bot ] && break; sleep 10; done
+          if [ "$n" = Bot ]; then sleep 30
+            gh api "$R/deployments?per_page=100" --jq '.[]|select(.creator.type!="Bot")|.id' | while read -r d; do gh api -X POST "$R/deployments/$d/statuses" -f state=inactive > /dev/null; gh api -X DELETE "$R/deployments/$d" && echo "one deployment taken away"; done
+          else echo "no newer page yet"; fi
+          gh api "$R/actions/runs?per_page=100" --jq '.workflow_runs[]|select(.status=="completed" and (.actor.type!="Bot" or .triggering_actor.type!="Bot"))|.id' | while read -r r; do gh api -X DELETE "$R/actions/runs/$r" && echo "one run taken away"; done
+          echo "left:"; gh api "$R/deployments?per_page=100" --jq '.[]|.creator.type'; gh api "$R/actions/runs?per_page=100" --jq '.workflow_runs[]|.actor.type' | sort | uniq -c
