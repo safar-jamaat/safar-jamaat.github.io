@@ -18,7 +18,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--blue);padding:10px 0;f
 <section id="paper" hidden><h2>2. Keep the password</h2><p>Tap the button. Your phone asks whether to save it: tap <b>Save</b>.</p><button id="keep">Save the password</button><p id="kept" role="status"></p>
 <details><summary>My phone did not ask</summary><p>Copy it, and save it yourself in Google Password Manager or Samsung Pass. Not in Drive, and not in a chat.</p><div class="pw" id="pw"></div><button class="s" id="take">Copy the password</button></details></section>
 <section id="two" hidden><h2>3. Keep the file</h2><p>Tap the button, choose <b>Drive</b>, then <b>Save</b>. The file is locked. Nobody can open it without the password.</p><button id="save">Put the file in Drive</button></section>
-<section id="four" hidden><h2>4. Give it to GitHub</h2><p>Copy the key, then open GitHub. In <b>Name</b> type <b>KEY</b>. Hold your finger in the field <b>Secret</b> and tap <b>Paste</b>. Then tap <b>Add secret</b>.</p><button id="give">Copy the key</button> <a class="b" id="hub" target="_blank" rel="noopener" hidden>Open GitHub</a><p id="copied" role="status"></p><p>Then write <b>key done</b> to Claude. Never send the key, the file or the password to anybody.</p></section>
+<section id="four" hidden><h2>4. Give it to GitHub</h2><p>Copy the key, then open GitHub. In <b>Name</b> type <b>KEY2</b>. Hold your finger in the field <b>Secret</b> and tap <b>Paste</b>. Then tap <b>Add secret</b>.</p><button id="give">Copy the key</button> <a class="b" id="hub" target="_blank" rel="noopener" hidden>Open GitHub</a><p id="copied" role="status"></p><p>Then write <b>key done</b> to Claude. Never send the key, the file or the password to anybody.</p></section>
 <section id="three"><details id="old"><summary>I have a key already, or this page is empty again</summary><p>Choose the file from Drive and give the password you saved. The page then says whether they belong together, and goes on with step 4.</p>
 <label for="typed">The password</label><input type="text" id="typed" autocomplete="off" autocapitalize="off" spellcheck="false"><label class="b" for="file">Choose the file</label><input type="file" id="file"> <p id="said" role="status" style="margin-top:14px"></p></details></section>
 </main><script>
@@ -77,12 +77,12 @@ $('make').onclick = async () => {
   $('busy').textContent = 'It is made.'; $('pw').textContent = k.pw.match(/.{4}/g).join('-'); give(k.file, k.pw); for (const s of ['paper', 'two']) $(s).hidden = false; $('paper').scrollIntoView({ block: 'start' })
 }
 $('keep').onclick = async () => {
-  try { await navigator.credentials.store(new PasswordCredential({ id: 'Safar key', name: 'Safar-e-Jamaat, signing key', password: k.pw })); $('kept').textContent = 'If your phone asked, tap Save. If it did not ask, open the line below.' }
+  try { await navigator.credentials.store(new PasswordCredential({ id: 'Safar key 2', name: 'Safar-e-Jamaat, signing key', password: k.pw })); $('kept').textContent = 'If your phone asked, tap Save. If it did not ask, open the line below.' }
   catch { document.querySelector('#paper details').open = true; $('kept').textContent = 'This phone does not ask by itself. Use the button below.' }
 }
 $('take').onclick = async () => { await copy(k.pw, ''); $('take').textContent = 'Copied. Now save it' }
 $('save').onclick = async () => {
-  const f = new File([words(k.file)], 'safar-key.txt', { type: 'text/plain' })
+  const f = new File([words(k.file)], 'safar-key-2.txt', { type: 'text/plain' })
   if (navigator.canShare && navigator.canShare({ files: [f] })) { try { await navigator.share({ files: [f] }); $('save').textContent = 'Once more'; return } catch (e) { if (e.name === 'AbortError') return } }
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); $('save').textContent = 'It is in Downloads'
 }
