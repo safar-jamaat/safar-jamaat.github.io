@@ -40,15 +40,17 @@ jobs:
       - run: pip install -q numpy opencv-python-headless rasterio pyarrow shapely pillow; df -h / /mnt; free -g
       - uses: actions/download-artifact@v4
         with: { name: "country-${{ matrix.p.who }}", path: /tmp/work }
-      - run: mkdir -p /tmp/out && cd maps/sky && JOBS=3 python3 land.py full ${{ matrix.p.id }} /tmp/work /tmp/out
-      - run: cd maps/streets && JOBS=4 python3 make.py ${{ matrix.p.id }} /tmp/out && cd .. && python3 licence.py /tmp/out ${{ matrix.p.id }}; ls -la /tmp/out | grep -v green-
+      # A machine that runs out of memory goes silent, and everything on it is lost: so there is room on the disk for what does not fit, and fewer at once.
+      - run: sudo swapoff -a || true; sudo rm -f /mnt/swapfile /mnt/more; sudo fallocate -l 12G /mnt/more && sudo chmod 600 /mnt/more && sudo mkswap /mnt/more > /dev/null && sudo swapon /mnt/more; free -g
+      - run: mkdir -p /tmp/out && cd maps/sky && JOBS=${{ matrix.p.id == 'khyber-pakhtunkhwa' && 2 || 3 }} python3 land.py full ${{ matrix.p.id }} /tmp/work /tmp/out
+      - run: cd maps/streets && JOBS=2 python3 make.py ${{ matrix.p.id }} /tmp/out && cd .. && python3 licence.py /tmp/out ${{ matrix.p.id }} && test -s /tmp/out/${{ matrix.p.id }}-v.pmtiles && ls -la /tmp/out | grep -v green-
       - uses: actions/upload-artifact@v4
         with: { name: "province-${{ matrix.p.id }}", retention-days: 5, compression-level: 0, if-no-files-found: error, path: "/tmp/out/${{ matrix.p.id }}-*" }
   release:      # each province that is whole; one that failed is asked for again
     needs: province
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     timeout-minutes: 120
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
@@ -56,6 +58,13 @@ jobs:
       - run: sudo mkdir -p /mnt/all && sudo chown "$USER" /mnt/all; df -h / /mnt
       - uses: actions/download-artifact@v4
         with: { pattern: "province-*", path: /mnt/all, merge-multiple: true }
+      - name: What an earlier run made whole and could not put there
+        run: |
+          cd /mnt/all; there=$(gh release view maps --json assets --jq '.assets[].name' 2> /dev/null || true)
+          for r in $(gh run list --workflow maps.yml --limit 6 --json databaseId --jq '.[].databaseId'); do
+            [ "$r" != "$GITHUB_RUN_ID" ] || continue; o=$RUNNER_TEMP/old; rm -rf "$o"; gh run download "$r" -p 'province-*' -D "$o" > /dev/null 2>&1 || continue
+            for d in "$o"/province-*; do p=${d##*/province-}; { [ -s "$d/$p-licence.txt" ] && [ -s "$d/$p-v.pmtiles" ] && [ ! -e "$p-licence.txt" ] && ! grep -qx "$p-licence.txt" <<< "$there"; } || continue; mv "$d"/* .; echo "from an earlier run: $p"; done
+          done; ls -la
       - name: What was there before stays, unless it was made again
         run: |
           set -e; cd /mnt/all; gh release view maps > /dev/null 2>&1 || gh release create maps --latest=false --title "Maps" --notes "Maps of Pakistan and South Africa for use without a signal. The sources and terms of every file are in its -licence.txt."

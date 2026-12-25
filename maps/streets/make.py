@@ -162,7 +162,9 @@ def block(job):
         if one.any():
             for i in np.flatnonzero(one): ps = shapely.get_parts(g[i]); g[i] = ps[int(np.argmax(shapely.area(ps)))]
         src = t['sources'].combine_chunks(); off = src.offsets.to_numpy(); f = src.values; ds = f.field('dataset').to_numpy(zero_copy_only=False)[off[:-1]]; cf = f.field('confidence').to_numpy(zero_copy_only=False)[off[:-1]].astype(float)
-        g = grid(g, Z); g = shapely.simplify(g, .35 / m, preserve_topology=False); ar = shapely.area(g) * m * m; ce = shapely.centroid(g); cx, cy = shapely.get_x(ce), shapely.get_y(ce)
+        g = grid(g, Z); g = shapely.simplify(g, .35 / m, preserve_topology=False)
+        g[shapely.is_empty(g)] = shapely.Point(-1e9, -1e9)      # a house so small that nothing of it is left: it lies nowhere, and falls out below
+        ar = shapely.area(g) * m * m; ce = shapely.centroid(g); cx, cy = shapely.get_x(ce), shapely.get_y(ce)
         ok = (shapely.get_type_id(g) == 3) & (ar >= 9) & ~((ds == 'Google Open Buildings') & (cf < .7)) & (cx >= bx * k) & (cx < (bx + 1) * k) & (cy >= by * k) & (cy < (by + 1) * k)
         und = t['is_underground'].to_numpy(zero_copy_only=False); ok &= np.array([x is not True for x in und]); i = np.flatnonzero(ok); g, ar, cx, cy, ds = g[i], ar[i], cx[i], cy[i], ds[i]; ce = ce[i]; col = lambda c: np.array(t[c].take(pa.array(i)).to_pylist(), dtype=object)
         cl, sb, rf = col('class'), col('subtype'), col('roof_shape'); hk = np.array([x if x else np.nan for x in col('height')], float); fl = np.array([x if x else np.nan for x in col('num_floors')], float); r = np.array([zlib.crc32(x.encode()) % 1000 / 1000 for x in t['id'].take(pa.array(i)).to_pylist()]) if len(i) else np.zeros(0)
