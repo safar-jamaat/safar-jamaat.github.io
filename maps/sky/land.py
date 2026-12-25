@@ -1,8 +1,8 @@
 """The land seen from above and its heights, for whole countries, from the free stores to the packs of the app.
 
-  python3 land.py small <pk|za> <work>          pass 1: every season of the country small (zoom 8), each square with soft edges
-  python3 land.py join <pk|za> <work>           pass 2: the country as one: clouds filled, the haze and the shade of every place measured, painted small
-  python3 land.py near <pk|za> <work>          and base <earth> <work> <out>: the map inside the app, both countries to zoom 9 over the whole earth
+  python3 land.py small <pk|bd|za> <work>         pass 1: every season of the country small (zoom 8), each square with soft edges
+  python3 land.py join <pk|bd|za> <work>          pass 2: the country as one: clouds filled, the haze and the shade of every place measured, painted small
+  python3 land.py near <pk|bd|za> <work>         and base <earth> <work> <out>: the map inside the app, all three countries to zoom 9 over the whole earth
   python3 land.py full <province> <work> <out>  pass 3: every piece of a province in full, with what pass 2 measured  (or: full <name> <work> <out> west,south,east,north)
 
 Needs numpy, opencv, rasterio, pyarrow, shapely.
@@ -21,7 +21,10 @@ DEM = 'https://copernicus-dem-30m.s3.amazonaws.com'
 # view: what is seen of a country, with its neighbours as sharp as itself: west, south, east, north. The season it is shown in, its middle day, and the seasons that fill its clouds.
 # In South Africa the west has its green months at another time: [other] is the season there, and where.
 LAND = {'pk': dict(view=(59.0, 21.5, 80.0, 38.5), season='2025.Q3', day=227, fill=('2024.Q3', '2025.Q4'), focus=(69.4, 30.4, 12.5, 9.8), other=dict(season='2025.Q4', day=319, fill=('2025.Q3', '2024.Q3'), where=[(71.5, 21.), (72.6, 24.2), (76., 26.), (80., 28.2), (82., 28.2), (82., 21.)])),
-        'za': dict(view=(14.0, -36.2, 35.5, -20.5), season='2025.Q1', day=46, fill=('2024.Q1', '2025.Q4'), focus=(24.8, -28.6, 12.2, 9.4), other=dict(season='2025.Q4', day=319, fill=('2024.Q4', '2025.Q1'), where=[(17.0, -31.2), (18.4, -31.2), (20.2, -32.6), (22.6, -33.2), (24.0, -33.3), (24.0, -35.5), (17.0, -35.5)]))}
+        'za': dict(view=(14.0, -36.2, 35.5, -20.5), season='2025.Q1', day=46, fill=('2024.Q1', '2025.Q4'), focus=(24.8, -28.6, 12.2, 9.4), other=dict(season='2025.Q4', day=319, fill=('2024.Q4', '2025.Q1'), where=[(17.0, -31.2), (18.4, -31.2), (20.2, -32.6), (22.6, -33.2), (24.0, -33.3), (24.0, -35.5), (17.0, -35.5)])),
+        # Bangladesh after the rains, when it is green and the sky is clear. As far north as the snow that is seen from Rangpur.
+        'bd': dict(view=(85.6, 18.6, 95.4, 28.8), season='2025.Q4', day=319, fill=('2024.Q4', '2025.Q1'), focus=(90.3, 24.0, 5.0, 5.4))}
+CUT = {'pk': (60, 23, 78, 38), 'za': (16, -35.2, 33.4, -21), 'bd': (87.8, 20.3, 92.9, 26.9)}      # nothing of a country beyond this: islands far out in the sea
 MIDDLE = 59.                                          # the middle brightness of the land of a country
 HALF = 20037508.342789244; BANDS = ('B04', 'B03', 'B02', 'B08'); T = 512; CREDIT = 'Contains modified Copernicus Sentinel data 2024-2025'
 DEMCREDIT = 'produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved'
@@ -51,7 +54,7 @@ def window(url, z, x, y, W, H, how, none=None, **o):
             if '404' in repr(e) or 'does not exist' in repr(e) or 'not recognized' in repr(e): return None
             err = e; time.sleep(1 + 2 * turn)
     raise IOError(f'{url}: {err!r}')
-STRIP = 9840                                          # metres
+STRIP = 9650                                          # metres. Measured in 80 squares: it ends at 9620 in most and at 9680 in the others
 def parts(g, z, x, y, w, h):
     """Along its west and its north side a square carries a strip of ten kilometres that was made from other days than the rest, and the step between them is plain to see. So a square is four pieces: 0 the most of it,
     1 the strip in the west, 2 in the north, 3 the corner. The lines are straight on the square's own map (UTM), not on ours."""
@@ -60,6 +63,14 @@ def parts(g, z, x, y, w, h):
     def fill(x0, y0, x1, y1, v):
         X = np.concatenate([x0 + (x1 - x0) * k, np.full(33, x1), x1 + (x0 - x1) * k, np.full(33, x0)]); Y = np.concatenate([np.full(33, y0), y0 + (y1 - y0) * k, np.full(33, y1), y1 + (y0 - y1) * k]); lon, lat = transform(f'EPSG:{code}', 'EPSG:4326', X, Y); mx, my = merc(np.array(lon), np.array(lat), z); cv2.fillPoly(o, [np.round((np.column_stack([mx - x, my - y]) - .5) * 256).astype(np.int32)], v, shift=8)
     fill(l - 3e3, t - STRIP, l + STRIP, b - 3e3, 1); fill(l + STRIP, t + 3e3, r + 3e3, t - STRIP, 2); fill(l - 3e3, t + 3e3, l + STRIP, t - STRIP, 3); return o
+def soft(t, ok, part, z):
+    """Over the line between the pieces of a square, where a point may have taken the wrong side's change, lies what is beside it."""
+    e = np.zeros(part.shape, np.uint8); e[:, 1:] |= part[:, 1:] != part[:, :-1]; e[1:] |= part[1:] != part[:-1]
+    if not e.any(): return t
+    r = 1 if z < 11 else z - 9; m = (cv2.dilate(e, np.ones((2 * r + 1, 2 * r + 1), np.uint8)) > 0) & ok
+    if not m.any(): return t
+    ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); p = 6 * r; q = (slice(max(0, ys[0] - p), ys[-1] + p + 1), slice(max(0, xs[0] - p), xs[-1] + p + 1)); w = (ok & ~m)[q].astype(np.float32); f = lambda a: cv2.GaussianBlur(a, (0, 0), r + .6)
+    k = f(w); t[q] = np.where((m[q] & (k > 1e-3))[..., None], f(np.where(w[..., None] > 0, t[q], 0)) / np.maximum(k, 1e-3)[..., None], t[q]); return t
 def read(q, z, x, y, W, H, work, workers):
     """Every square of a season that reaches into this window: where it lies in it, its name, its four bands, and which of its four pieces each point belongs to."""
     w, n = deg(x, y, z); e, s = deg(x + W, y + H, z); yr, qn = q.split('.'); o = {'OVERVIEW_LEVEL': 11 - max(z, 8)} if z < 12 else {}      # the files carry themselves at 20, 40, 80 and 160 metres; nobody chooses for us
@@ -89,6 +100,7 @@ def season(q, z, x, y, W, H, work, workers=8, fix=None):
             ys, xs = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0)); q = (slice(ys[0], ys[-1] + 1), slice(xs[0], xs[-1] + 1)); (cx, cy), f = f; k = 8 << z - 8; X8, Y8 = fix['corner'][0] << z - 8, fix['corner'][1] << z - 8
             mx, my = np.meshgrid(((np.arange(xs[0], xs[-1] + 1, dtype=np.float32) + .5 + (x + a - X8)) / k - .5 - cx).astype(np.float32), ((np.arange(ys[0], ys[-1] + 1, dtype=np.float32) + .5 + (y + b - Y8)) / k - .5 - cy).astype(np.float32))
             t[q] = np.where(m[q][..., None], (t[q] + EPS) * np.exp(cv2.remap(f.astype(np.float32), mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)) - EPS, t[q])
+        if fix: t = soft(t, ok, part, z)
         A[c] += np.where(ok[..., None], t, 0) * d[..., None]
     A /= np.maximum(S, 1e-9)[..., None]; A[S == 0] = np.nan; return A
 def agree(L, W, H, long=60):
@@ -335,7 +347,7 @@ def piece(job):
 def near(who, work):
     """Zoom 9 of a whole country, for the map inside the app: made from pictures of 60 metres, four times as coarse as the packs, by the same hand. Pictures and heights into two files of work."""
     import shapely, make as streets
-    g = shapely.union_all([streets.shape(v) for v in streets.PROVINCES.values() if v[:2].lower() == who]); g = shapely.intersection(g, shapely.box(*(16, -35.2, 33.4, -21) if who == 'za' else (60, 23, 78, 38)))
+    g = shapely.union_all([streets.shape(v) for v in streets.PROVINCES.values() if v[:2].lower() == who]); g = shapely.intersection(g, shapely.box(*CUT[who]))
     g = shapely.transform(shapely.buffer(shapely.simplify(g, .02), .12), lambda c: np.column_stack([v / T for v in merc(c[:, 0], c[:, 1], 9)])); a, b, c, d = map(int, g.bounds); want = [(i, j) for i in range(a, c + 1) for j in range(b, d + 1) if g.intersects(shapely.box(i, j, i + 1, j + 1))]; say(who, len(want), 'pieces of zoom 9'); pic, hs = {}, {}; box = f'{work}/{who}-near'; os.makedirs(box, exist_ok=True)
     def one(q):      # what is made stays, so that it goes on where it was stopped
         f = f'{box}/{q[0]}-{q[1]}.pkl'
@@ -353,7 +365,7 @@ def pack(path):
     f = open(path, 'rb'); return pmtiles.far(lambda a, n: (f.seek(a), f.read(n))[1])
 def base(earth, work, out):
     """The map inside the app: the whole earth to zoom 4 (from the folder [earth]: base-s and base-d), both countries over it to zoom 8, and what near() made of zoom 9."""
-    dec = lambda b: cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)[..., ::-1]; webp = lambda a, q: cv2.imencode('.webp', a[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, q])[1].tobytes(); half = lambda a: cv2.resize(a, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); _, es = pack(f'{earth}/base-s.pmtiles'); hd, ed = pack(f'{earth}/base-d.pmtiles'); pic, hs = {}, {}; sixteen = [(x, y) for x in range(16) for y in range(16)]
+    dec = lambda b: cv2.imdecode(np.frombuffer(b, np.uint8), cv2.IMREAD_COLOR)[..., ::-1]; webp = lambda a, q: cv2.imencode('.webp', a[..., ::-1], [cv2.IMWRITE_WEBP_QUALITY, q])[1].tobytes(); half = lambda a: cv2.resize(a, None, fx=.5, fy=.5, interpolation=cv2.INTER_AREA); _, es = pack(f'{earth}/base-s.pmtiles'); hd, ed = pack(f'{earth}/base-d.pmtiles'); pic, hs, high = {}, {}, {}; sixteen = [(x, y) for x in range(16) for y in range(16)]
     W4 = np.zeros((8192, 8192, 3), np.uint8); has = {k for k in sixteen if es(4, *k)}
     for x, y in has: W4[y * T:y * T + T, x * T:x * T + T] = dec(es(4, x, y))
     for who in LAND:
@@ -371,7 +383,7 @@ def base(earth, work, out):
                     k = 1 << z - 3; e = cv2.resize(W4[(oy - b) // k:(oy + cur.shape[0] + d) // k, (ox - a) // k:(ox + cur.shape[1] + c) // k], (cur.shape[1] + a + c, cur.shape[0] + b + d), interpolation=cv2.INTER_CUBIC); e[b:b + cur.shape[0], a:a + cur.shape[1]] = cur; cur = e; cd = np.pad(cd, ((b, d), (a, c))); ox -= a; oy -= b
                 cur, cd, ox, oy = half(cur), half(cd), ox // 2, oy // 2
             for y in range(cur.shape[0] // T):
-                for x in range(cur.shape[1] // T): k = (z, ox // T + x, oy // T + y); q = (slice(y * T, y * T + T), slice(x * T, x * T + T)); pic[k] = webp(cur[q], 80); hs[k] = metres(cv2.resize(cd[q], (256, 256), interpolation=cv2.INTER_AREA), 2 if z < 8 else 1)
+                for x in range(cur.shape[1] // T): k = (z, ox // T + x, oy // T + y); q = (slice(y * T, y * T + T), slice(x * T, x * T + T)); pic[k] = webp(cur[q], 80); h_ = cv2.resize(cd[q], (256, 256), interpolation=cv2.INTER_AREA); h_ = np.maximum(h_, high[k]) if k in high else h_; high.update({k: h_} if z < 8 else {}); hs[k] = metres(h_, 2 if z < 8 else 1)      # two countries may share a piece from far
         say(who, 'laid into the earth'); del P, cur, cd
     for x, y in has: pic[4, x, y] = webp(W4[y * T:y * T + T, x * T:x * T + T], 84)
     W3 = np.concatenate([np.concatenate([dec(es(3, x, y)) for x in range(8)], 1) for y in range(8)]); h4 = half(W4)
@@ -389,7 +401,7 @@ def base(earth, work, out):
 def full(name, work, out, box=None):
     import shapely, make as streets
     os.makedirs(out, exist_ok=True)
-    if box: g = shapely.box(*box); who = 'za' if box[1] < 0 else 'pk'
+    if box: g = shapely.box(*box); who = 'za' if box[1] < 0 else 'bd' if box[0] > 80 else 'pk'
     else: who = streets.PROVINCES[name][:2].lower(); g = streets.shape(streets.PROVINCES[name]); g = shapely.intersection(g, shapely.box(16, -35.2, 33.2, -21)) if who == 'za' else g
     g = shapely.transform(shapely.buffer(shapely.simplify(g, .003), .004), lambda c: np.column_stack([v / T for v in merc(c[:, 0], c[:, 1], 10)])); shapely.prepare(g); a, b, c, d = map(int, g.bounds); want = {(i, j) for i in range(a, c + 1) for j in range(b, d + 1) if g.intersects(shapely.box(i, j, i + 1, j + 1))}; jobs = {}
     for i, j in want: jobs.setdefault((i // 2, j // 2), set()).add((i, j))

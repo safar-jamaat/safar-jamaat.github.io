@@ -1,5 +1,5 @@
 name: maps
-# Makes the closer maps of Pakistan and South Africa from free sources and puts them into the release "maps", one province at a time.
+# Makes the closer maps of Pakistan, Bangladesh and South Africa from free sources and puts them into the release "maps", one province at a time.
 # Nothing here knows who uses them. What each file is made of, and what may be done with it, lies beside it in <province>-licence.txt.
 on: { workflow_dispatch: { inputs: { only: { description: "provinces, with a space between them; empty: all", default: "" } } } }
 permissions: { contents: read }
@@ -16,7 +16,8 @@ jobs:
           python3 - >> "$GITHUB_OUTPUT" <<'P'
           import json, os
           pk = 'punjab sindh balochistan khyber-pakhtunkhwa islamabad gilgit-baltistan azad-kashmir'.split(); za = 'gauteng limpopo mpumalanga kwazulu-natal free-state north-west northern-cape western-cape eastern-cape'.split()
-          only = os.environ['ONLY'].split(); l = [{'id': p, 'who': w} for w, a in (('za', za), ('pk', pk)) for p in a if not only or p in only]
+          bd = 'dhaka chattogram sylhet khulna rajshahi rangpur mymensingh barishal'.split()
+          only = os.environ['ONLY'].split(); l = [{'id': p, 'who': w} for w, a in (('bd', bd), ('za', za), ('pk', pk)) for p in a if not only or p in only]
           print('provinces=' + json.dumps(l)); print('countries=' + json.dumps(sorted({x['who'] for x in l})))
           P
   country:      # the whole country small: clouds, joins, haze and old shade measured once, for every piece the same
@@ -67,6 +68,6 @@ jobs:
           done; ls -la
       - name: What was there before stays, unless it was made again
         run: |
-          set -e; cd /mnt/all; gh release view maps > /dev/null 2>&1 || gh release create maps --latest=false --title "Maps" --notes "Maps of Pakistan and South Africa for use without a signal. The sources and terms of every file are in its -licence.txt."
+          set -e; cd /mnt/all; gh release view maps > /dev/null 2>&1 || gh release create maps --latest=false --title "Maps" --notes "Maps of Pakistan, Bangladesh and South Africa for use without a signal. The sources and terms of every file are in its -licence.txt."
           for f in $(gh release view maps --json assets --jq '.assets[].name'); do [ "$f" = maps.json ] || [ -e "$f" ] || gh release download maps -p "$f"; done
           python3 -I "$GITHUB_WORKSPACE/maps/list.py" /mnt/all; for f in *; do [ "$f" = maps.json ] || gh release upload maps "$f" --clobber; done; gh release upload maps maps.json --clobber

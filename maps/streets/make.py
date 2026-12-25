@@ -10,11 +10,12 @@ import json, math, multiprocessing, os, pickle, re, sys, time, zlib
 import numpy as np, shapely
 import pyarrow as pa, pyarrow.compute as pc
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')]
-import cells, pmtiles, read
+import bangla, cells, pmtiles, read
 from cells import CIRC, EXTENT, FAR, MASJID, N, PITCHED, READ, SHOP, SIDE, Z
 
 PROVINCES = {'punjab': 'PK-PB', 'sindh': 'PK-SD', 'balochistan': 'PK-BA', 'khyber-pakhtunkhwa': 'PK-KP', 'islamabad': 'PK-IS', 'gilgit-baltistan': 'PK-GB', 'azad-kashmir': 'PK-JK',
-             'gauteng': 'ZA-GP', 'limpopo': 'ZA-LP', 'mpumalanga': 'ZA-MP', 'kwazulu-natal': 'ZA-KZN', 'free-state': 'ZA-FS', 'north-west': 'ZA-NW', 'northern-cape': 'ZA-NC', 'western-cape': 'ZA-WC', 'eastern-cape': 'ZA-EC'}   # the names of tools/land/list.py
+             'gauteng': 'ZA-GP', 'limpopo': 'ZA-LP', 'mpumalanga': 'ZA-MP', 'kwazulu-natal': 'ZA-KZN', 'free-state': 'ZA-FS', 'north-west': 'ZA-NW', 'northern-cape': 'ZA-NC', 'western-cape': 'ZA-WC', 'eastern-cape': 'ZA-EC',
+             'dhaka': 'BD-C', 'chattogram': 'BD-B', 'sylhet': 'BD-G', 'khulna': 'BD-D', 'rajshahi': 'BD-E', 'rangpur': 'BD-F', 'mymensingh': 'BD-H', 'barishal': 'BD-A'}   # the names of tools/land/list.py
 MOST = 85                                            # trees in one field of 400 metres
 BLOCK = 9                                            # one piece of work is one piece of zoom 9, about 65 km wide
 # how wide a road is, in metres. South Africa builds wider, and tars more
@@ -38,6 +39,8 @@ def named(names):
     """A name as it is written there: the English one, and the one in Urdu."""
     if not names or not names.get('primary'): return '', ''
     c = dict(names.get('common') or []); p = names['primary'].strip(); n = (c.get('en') or (p if latin.match(p) else '')).strip(); u = (c.get('ur') or (p if arabic.search(p) else '')).strip()
+    if not n and not u and bangla.BANGLA.search(p): n = bangla.latin(p)      # in Bangladesh most names stand only in Bangla
+    if bangla.BANGLA.search(n): n = re.sub(r'\s+', ' ', re.sub('[\u0980-\u09ff\u200c\u200d\u0964]+', ' ', n)).strip(' ,-()') if re.search('[A-Za-z]{3}', n) else bangla.latin(n)      # both on one sign: the English one
     n = re.sub(r'\b[Bb]azar\b', 'Bazaar', n); n = '' if re.match(r'^(St|ST|Rd|Street|Gali)\.? ?(#|[Nn]o)?\.? ?\d*$', n) else n
     return n[:60], u.replace('\u200e', '')[:60]
 
@@ -232,7 +235,7 @@ def shape(who):
     """The land of one province."""
     c = os.path.join(read.CACHE, f'{read.RELEASE}-shape-{who}.wkb')
     if os.path.exists(c): return shapely.from_wkb(open(c, 'rb').read())
-    for t in read.rows('divisions/type=division_area', (60.8, 23.5, 78, 37.2) if who[:2] == 'PK' else (16.3, -35, 33, -22), ['subtype', 'region', 'class', 'geometry']):
+    for t in read.rows('divisions/type=division_area', {'PK': (60.8, 23.5, 78, 37.2), 'BD': (87.9, 20.4, 92.8, 26.8), 'ZA': (16.3, -35, 33, -22)}[who[:2]], ['subtype', 'region', 'class', 'geometry']):
         t = t.filter(pc.and_(pc.equal(t['region'], who), pc.and_(pc.equal(t['subtype'], 'region'), pc.equal(t['class'], 'land'))))
         if t.num_rows: b = t['geometry'][0].as_py(); open(c, 'wb').write(b); return shapely.from_wkb(b)
     raise SystemExit(f'no such province: {who}')

@@ -10,6 +10,7 @@ no route, no plan, no name of anybody.
 import hashlib, json, os, re, sys
 
 LANDS = {'PK': ['Punjab', 'Sindh', 'Balochistan', 'Khyber Pakhtunkhwa', 'Islamabad', 'Gilgit-Baltistan', 'Azad Kashmir'],
+         'BD': ['Dhaka', 'Chattogram', 'Sylhet', 'Khulna', 'Rajshahi', 'Rangpur', 'Mymensingh', 'Barishal'],
          'ZA': ['Gauteng', 'Limpopo', 'Mpumalanga', 'KwaZulu-Natal', 'Free State', 'North West', 'Northern Cape', 'Western Cape', 'Eastern Cape']}
 MOST = 2 << 30  # what one file of a release may hold
 
