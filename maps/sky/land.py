@@ -47,12 +47,12 @@ def squares(season, box, work):
     w, s, e, n = box; return [(i, b, g) for i, b, g in _items[season] if b[0] < e and b[2] > w and b[1] < n and b[3] > s]
 def window(url, z, x, y, W, H, how, none=None, **o):
     px = 2 * HALF / (T << z)
-    for turn in range(5):
-        try:
-            with rasterio.open('/vsicurl/' + url, **o) as f, WarpedVRT(f, crs='EPSG:3857', transform=from_origin(x * px - HALF, HALF - y * px, px, px), width=W, height=H, resampling=how, **({} if none is None else dict(src_nodata=none, nodata=none))) as v: return v.read(1)
+    for turn in range(8):
+        try: # a piece that came broken is remembered under its address, so every new try asks by another one
+            with rasterio.open('/vsicurl/' + url + (f'?x-try={turn}.tif' if turn else ''), **o) as f, WarpedVRT(f, crs='EPSG:3857', transform=from_origin(x * px - HALF, HALF - y * px, px, px), width=W, height=H, resampling=how, **({} if none is None else dict(src_nodata=none, nodata=none))) as v: return v.read(1)
         except Exception as e:
             if '404' in repr(e) or 'does not exist' in repr(e) or 'not recognized' in repr(e): return None
-            err = e; time.sleep(1 + 2 * turn)
+            err = e; time.sleep(min(30, 1 + turn * turn * 2))
     raise IOError(f'{url}: {err!r}')
 STRIP = 9650                                          # metres. Measured in 80 squares: it ends at 9620 in most and at 9680 in the others
 def parts(g, z, x, y, w, h):
