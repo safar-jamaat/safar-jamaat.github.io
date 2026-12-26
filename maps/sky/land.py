@@ -149,8 +149,10 @@ def heal(D, B):
     B[(B == 0) & (np.abs(D) < .5) & (cv2.boxFilter((B == 1).astype(np.uint8), -1, (3, 3), normalize=False) >= 6)] = 1
 
 def made(sea, dry, metre):
-    """Land that was taken from the sea since the heights were measured: dry in the picture, in one piece, and by the shore. Far out the same look is only a cloud or the sun on the waves."""
-    k = max(3, int(120 / metre) | 1); near = cv2.distanceTransform(sea.astype(np.uint8), cv2.DIST_L2, 3) * metre < 2500; return cv2.morphologyEx((sea & dry & near).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)) > 0
+    """Land that was taken from the sea since the heights were measured: dry in the picture, in one piece, and joined to the shore or half a square kilometre large. Out in the water the same look is only a cloud, a ship at anchor or the sun on the waves."""
+    k = max(3, int(120 / metre) | 1); far = cv2.distanceTransform(sea.astype(np.uint8), cv2.DIST_L2, 3) * metre; new = cv2.morphologyEx((sea & dry & (far < 2500)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((k, k), np.uint8)); n, l, st, _ = cv2.connectedComponentsWithStats(new)
+    big = np.flatnonzero(st[:, cv2.CC_STAT_AREA] * metre * metre > 5e5) # an island that a river made
+    return np.isin(l, np.setdiff1d(np.union1d(l[(far < 150) & (new > 0)], big), 0))
 
 # ---- the hand that paints ----
 L3 = np.float32([.3, .59, .11])
