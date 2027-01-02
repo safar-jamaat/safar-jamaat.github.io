@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Safar-e-Jamaat</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Rihla</title>
 <meta name="description" content="A diary for a journey in the path of Allah. It keeps everything on your own phone and in your own Google Drive."><meta name="referrer" content="no-referrer"><link rel="icon" href="icon.jpg">
 <style>
 :root{--bg:#EEF2F3;--sf:#fff;--ink:#0E191D;--ink2:#51626A;--ln:#DFE6E8;--ac:#1B47B0;--onac:#fff}
@@ -11,7 +11,7 @@ p,li{margin:0 0 12px}ul,ol{padding-left:22px;margin:0}.q{color:var(--ink2)}a{col
 .b:focus-visible,a:focus-visible{outline:3px solid var(--ac);outline-offset:3px}footer{border-top:1px solid var(--ln);margin-top:44px;padding-top:18px;color:var(--ink2)}
 </style></head><body><main>
 <img class="i" src="icon.jpg" alt="">
-<h1>Safar-e-Jamaat</h1>
+<h1>Rihla</h1>
 <p class="q">A diary for your safar. The masajid you slept in, the people you met, the bayans you heard, your photos and the road between them, day by day.</p>
 <div class="c" id="said" hidden><p class="q" style="margin:0 0 6px">A few words from the one who sent you this</p><p id="words" dir="auto" style="unicode-bidi:plaintext;text-align:start;margin:0;white-space:pre-line"></p></div>
 <a class="b" id="get" href="#how">Download for Android</a>
@@ -42,7 +42,10 @@ p,li{margin:0 0 12px}ul,ol{padding-left:22px;margin:0}.q{color:var(--ink2)}a{col
 <script>
 // The words stand behind the # of the address. A browser never sends that part anywhere; it is only shown here.
 try { var h = /^#w=([\w-]+)$/.exec(location.hash), w = h ? new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(h[1].replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0) })).slice(0, 300) : ''; if (w.trim()) { document.getElementById('words').textContent = w; document.getElementById('said').hidden = false } } catch (e) {}
-if (h) document.getElementById('open').href += h[0];
+// A brother's invitation: nothing of it is read here. The app opens it.
+var inv = /^#b=[\w-]+$/.test(location.hash) ? location.hash : ''
+if (inv) { document.getElementById('words').textContent = 'Your brother wants to show you his road. Install the app, begin, then come back here and tap “It is installed already: open it”.'; document.getElementById('said').hidden = false }
+if (h || inv) document.getElementById('open').href += h ? h[0] : inv;
 // The newest version of this same place at GitHub. Without an answer, its own page of versions.
 (function () {
   if (!/\.github\.io$/.test(location.hostname)) return
